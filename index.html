@@ -200,6 +200,7 @@ header h1{font-size:24px;line-height:1.3;overflow-wrap:anywhere}
 <section class="stat">Checked in<b id="in">–</b></section>
 <section class="stat">Remaining<b id="left">–</b></section>
 </div>
+<details id="popBox" hidden><summary id="popSum"></summary><ul id="pop"></ul></details>
 <details><summary>📁 Checked-in list (<span id="cnt">0</span>)</summary><ul id="list"></ul></details>
 </main></div></template>
 <script>
@@ -207,7 +208,7 @@ header h1{font-size:24px;line-height:1.3;overflow-wrap:anywhere}
 const host=document.getElementById('qs'),root=host.attachShadow({mode:'open'});
 root.innerHTML=document.getElementById('qsTpl').innerHTML;
 const $=id=>id==='checkId'||id==='qrPhoto'?document.getElementById(id):root.getElementById(id);
-let view='in',stream=null,armed=false,busy=false,rows=[],detector=null,sending=false,pending=[];
+let view='',stream=null,armed=false,busy=false,rows=[],detector=null,sending=false,pending=[];
 const KEY='hems_scan_pending';
 try{pending=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(pending));}catch(e){}$('save').textContent=pending.length?'Saving to sheet: '+pending.length:'';};
@@ -225,9 +226,13 @@ function draw(){
   folder();
   const done=rows.filter(x=>x.in),left=rows.filter(x=>!x.in);
   $('total').textContent=rows.length;$('in').textContent=done.length;$('left').textContent=left.length;
-  const list=view==='total'?rows:view==='left'?left:done,label={total:'Total list',in:'Checked-in list',left:'Remaining list'}[view];
-  $('list').parentNode.querySelector('summary').textContent='📁 '+label+' ('+list.length+')';
-  $('list').innerHTML=list.map(x=>'<li><span>'+(view==='total'&&x.in?'✔ ':'')+esc(x.name)+'</span><span>'+esc(x.id)+'</span></li>').join('');
+  $('cnt').textContent=done.length;
+  const item=(x,tick)=>'<li><span>'+(tick&&x.in?'✔ ':'')+esc(x.name)+'</span><span>'+esc(x.id)+'</span></li>';
+  $('list').innerHTML=done.map(x=>item(x)).join('');
+  const pop=view==='total'?rows:view==='left'?left:[];
+  $('popBox').hidden=!view;
+  $('popSum').textContent='📁 '+(view==='left'?'Remaining':'Total')+' list ('+pop.length+')';
+  $('pop').innerHTML=pop.map(x=>item(x,view==='total')).join('');
 }
 function load(){
   google.script.run.withSuccessHandler(d=>{
@@ -305,7 +310,8 @@ function open_(){host.style.display='block';ready();keep();load();flush();}
 function close_(){host.style.display='none';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;loadAdmin();}
 $('close').onclick=close_;
 $('ok').onclick=ready;
-['total','in','left'].forEach(k=>{const box=$(k).parentNode;box.style.cursor='pointer';box.onclick=()=>{view=k;draw();const d=$('list').parentNode;d.open=true;d.scrollIntoView({behavior:'smooth'});};});
+['total','left'].forEach(k=>{const box=$(k).parentNode;box.style.cursor='pointer';box.onclick=()=>{view=view===k?'':k;draw();if(view){$('popBox').open=true;$('popBox').scrollIntoView({behavior:'smooth'});}};});
+{const box=$('in').parentNode,d=$('list').parentNode;box.style.cursor='pointer';box.onclick=()=>{d.open=!d.open;if(d.open)d.scrollIntoView({behavior:'smooth'});};}
 setInterval(()=>{flush();},4000);
 setInterval(()=>{if(adminToken&&(host.style.display==='block'||document.getElementById('qsFolder')))load();},10000);
 $('scan').onclick=()=>{camera();armed=true;$('res').hidden=true;$('cam').classList.add('go');};
