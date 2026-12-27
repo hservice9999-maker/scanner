@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+body{margin:0;padding:24px 16px;min-height:100vh;box-sizing:border-box;background:#d6e0f3;color:#0b1257;font-family:Fredoka,system-ui,sans-serif;text-align:center}
+#login input,#login button{display:block;box-sizing:border-box;width:100%;max-width:400px;margin:10px auto;padding:14px;font-size:17px;border-radius:12px;border:2px solid #1d3fae}
+#login button{background:linear-gradient(135deg,#0b1257,#1d3fae,#2e6be0);color:#fff;font-weight:600}
+</style></head><body>
+<script>
+// Paste your Apps Script web app URL (ends with /exec) between the quotes.
+const API='https://script.google.com/macros/s/AKfycbwhMV2bxs0NI8guuOC_pdix4MPAlaJ60yhbqmwnENCxAE1Y4X4qtZQbXdvZPXQIrT_P_Q/exec';
+const run=(ok,fail)=>new Proxy({},{get:(_,fn)=>{
+  if(fn==='withSuccessHandler')return f=>run(f,fail);
+  if(fn==='withFailureHandler')return f=>run(ok,f);
+  return (...args)=>fetch(API,{method:'POST',body:JSON.stringify({fn,args})})
+    .then(x=>x.json()).then(d=>{if(d.error)throw new Error(d.error);return d.result;})
+    .then(d=>ok&&ok(d),e=>fail&&fail(e));
+}});
+window.google={script:{run:run()}};
+</script>
+<div id="login">
+<h2>QR CHECK-IN SCANNER</h2>
+<input id="u" placeholder="Username" autocapitalize="none">
+<input id="p" type="password" placeholder="Password">
+<button type="button" onclick="login()">Log in</button>
+<button type="button" id="again" onclick="startScan()" hidden>Open scanner</button>
+<div id="err"></div>
+</div>
+<input id="checkId" type="hidden"><input id="qrPhoto" type="hidden">
+<script>
+var adminToken='';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function loadAdmin(){document.getElementById('again').hidden=!adminToken;}
+function login(){
+  const g=id=>document.getElementById(id),u=g('u').value.trim(),k='hems_device_'+u.toLowerCase();
+  let d='';try{d=localStorage.getItem(k)||'';}catch(e){}
+  g('err').textContent='Please wait…';
+  google.script.run.withSuccessHandler(r=>{
+    adminToken=r.token;try{if(r.device)localStorage.setItem(k,r.device);}catch(e){}
+    g('p').value='';g('err').textContent='';startScan();
+  }).withFailureHandler(e=>{g('err').textContent=e.message;}).adminLogin(u,g('p').value,d);
+}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Atma:wght@400;600&display=swap">
+<div id="qs"></div>
+<template id="qsTpl"><style>
+:host{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#d6e0f3;--card:#fff;--ink:#0b1257;--line:#1d3fae;--ok:#d9f5e8;--okt:#05603a;--no:#fde4e4;--not:#9b1c1c;--soft:#e4e9fb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#070b2a;--card:#111845;--ink:#eef1ff;--line:#4e7cf2;--ok:#063b27;--okt:#a7f3d0;--no:#4c1111;--not:#fecaca;--soft:#1b2458}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#070b2a;--card:#111845;--ink:#eef1ff;--line:#4e7cf2;--ok:#063b27;--okt:#a7f3d0;--no:#4c1111;--not:#fecaca;--soft:#1b2458}
+.b{margin:0;padding:12px;background:var(--bg);color:var(--ink);font:16px "Fredoka","Atma",system-ui,sans-serif}
+main{max-width:420px;margin:auto}
+header{background:linear-gradient(135deg,#0b1257,#1d3fae,#2e6be0);color:#fff;border-radius:16px;padding:16px;text-align:center}
+h1{font-size:22px;margin:0}
+section{background:var(--card);border:2px solid var(--line);border-radius:14px;margin-top:12px;padding:12px;text-align:center}
+#cam{position:relative;height:150px;background:#060a33;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8fb0ff}
+#cam.go::after{content:"";position:absolute;left:8%;right:8%;top:10%;height:3px;background:#8fb0ff;animation:s .7s linear}
+@keyframes s{to{top:90%}}
+#res{margin-top:10px;border-radius:12px;padding:18px 10px;background:var(--soft);min-height:74px}
+#res b{display:block;font-size:26px}
+#res.ok{background:var(--ok);color:var(--okt)}#res.no{background:var(--no);color:var(--not)}
+button{display:block;width:100%;margin-top:8px;padding:13px;border:0;border-radius:10px;font:600 16px "Fredoka",system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#4f7bff,#2f55c8 55%,#1e3a8a);cursor:pointer}
+button:disabled{opacity:.6}
+#n{display:block;font-size:34px;font-weight:600}
+ul{list-style:none;padding:0;margin:8px 0 0;text-align:left}
+li{display:flex;justify-content:space-between;padding:8px;border-top:1px solid var(--soft)}
+#reset{background:none;color:var(--ink);border:2px solid var(--line)}
+.b{min-height:100vh;background:radial-gradient(circle at 10% 8%,#4f7bffaa,transparent 40%),radial-gradient(circle at 95% 40%,#7c3aed88,transparent 40%),radial-gradient(circle at 15% 90%,#db277766,transparent 40%),var(--bg);background-attachment:fixed}
+section,header{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.55);box-shadow:0 10px 30px rgba(11,18,87,.22),inset 0 1px 0 rgba(255,255,255,.6)}
+section{background:color-mix(in srgb,var(--card) 55%,transparent)}
+header{background:linear-gradient(135deg,rgba(11,18,87,.85),rgba(29,63,174,.75),rgba(46,107,224,.65))}
+#res{background:color-mix(in srgb,var(--soft) 65%,transparent);border:1px solid rgba(255,255,255,.55)}
+#res.ok{background:color-mix(in srgb,var(--ok) 80%,transparent)}
+#res.no{background:color-mix(in srgb,var(--no) 80%,transparent)}
+button{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 8px 18px rgba(47,85,200,.35)}
+#cam{height:230px;flex-direction:column;gap:10px;border-radius:14px;background:radial-gradient(circle,#1d3fae,#060a33 75%);font-size:14px}
+.frame{position:relative;width:150px;height:150px;border-radius:18px;background:linear-gradient(#8fb0ff,#8fb0ff) 0 0/34px 4px,linear-gradient(#8fb0ff,#8fb0ff) 0 0/4px 34px,linear-gradient(#8fb0ff,#8fb0ff) 100% 0/34px 4px,linear-gradient(#8fb0ff,#8fb0ff) 100% 0/4px 34px,linear-gradient(#8fb0ff,#8fb0ff) 0 100%/34px 4px,linear-gradient(#8fb0ff,#8fb0ff) 0 100%/4px 34px,linear-gradient(#8fb0ff,#8fb0ff) 100% 100%/34px 4px,linear-gradient(#8fb0ff,#8fb0ff) 100% 100%/4px 34px;background-repeat:no-repeat}
+.frame i{position:absolute;left:10px;right:10px;top:12px;height:3px;border-radius:3px;background:#7df9ff;box-shadow:0 0 12px #7df9ff;animation:line 1.8s ease-in-out infinite alternate}
+@keyframes line{to{top:134px}}
+#cam.go::after{display:none}
+#cam.go .frame i{animation-duration:.35s}
+@media(prefers-reduced-motion:reduce){.frame i{animation:none}}
+#res{border-radius:16px;transition:background .25s}
+#res b{font-size:30px}
+button{border-radius:999px;transition:transform .1s}
+button:active{transform:scale(.97)}
+[data-t="0"],[data-t="3"]{background:linear-gradient(135deg,#047857,#10b981)}
+[data-t="1"]{background:linear-gradient(135deg,#92400e,#b45309)}
+[data-t="2"]{background:linear-gradient(135deg,#dc2626,#9f1239)}
+#reset{background:transparent;box-shadow:none}
+#n{font-size:44px;color:var(--line)}
+.stat{font-size:15px}.stat b{display:block;font-size:40px;color:var(--line)}
+#scan{font-size:20px;padding:17px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row .stat{padding:10px 4px;font-size:13px;color:#fff;border:1px solid rgba(255,255,255,.55);background:linear-gradient(135deg,rgba(11,18,87,.9),rgba(29,63,174,.85),rgba(46,107,224,.8))}
+.row .stat b{font-size:34px;color:#fff}
+#cam{height:52vh;min-height:300px}
+.frame{width:210px;height:210px}
+@keyframes line{to{top:194px}}
+#scan{width:100%;margin:10px 0 0;padding:18px;font-size:22px}
+#res{min-height:0;padding:10px}
+#res b{font-size:24px}
+.row .stat{padding:6px 2px;font-size:12px}
+.row .stat b{font-size:24px}
+header{padding:10px}
+[hidden]{display:none!important}
+details{margin-top:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 65%,transparent)}
+summary{font-weight:600;cursor:pointer}
+li{gap:8px;font-size:14px}
+#ok{width:100%;padding:18px;font-size:22px;background:linear-gradient(135deg,#047857,#10b981)}
+details{border:3px solid #1d3fae;background:#e3e9fb;color:#0b1257;padding:8px}
+summary{background:#1d3fae;color:#fff;border-radius:8px;padding:10px}
+details ul{margin:8px 0 0}
+details li{background:#fff;border:2px solid #1d3fae;border-radius:8px;margin-top:6px}
+details li{color:#0b1257;border:1px solid #9db0e8;background:#d3ddf7}
+details li:nth-child(5n+2){background:#d5ebe1}
+details li:nth-child(5n+3){background:#e3dcf5}
+details li:nth-child(5n+4){background:#f3dde7}
+details li:nth-child(5n){background:#f2e6d3}
+#scan{position:relative;overflow:hidden;letter-spacing:1px;border-radius:16px;border:1px solid #8fb0ff;background:linear-gradient(160deg,#2f55c8,#1d3fae 45%,#0b1257);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 4px rgba(29,63,174,.18),0 10px 22px rgba(11,18,87,.35)}
+#scan::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);animation:shine 3.5s ease-in-out infinite}
+@keyframes shine{60%,100%{left:130%}}
+@media(prefers-reduced-motion:reduce){#scan::after{display:none}}
+.b,button,summary{text-transform:uppercase}
+#res.ok{background:linear-gradient(150deg,#1d3fae,#0b1257);color:#fff;border:2px solid #f5c96b}
+#res.ok b{color:#f5c96b;letter-spacing:3px}
+#res.ok{padding:6px 10px;font-size:14px;line-height:1.25;background:linear-gradient(150deg,#0f5e57,#08403c)}
+#res.ok b{font-size:22px}
+#res.ok svg{display:inline-block!important;width:26px;height:26px;margin:0 8px 0 0!important;vertical-align:-4px}
+.b{padding:8px;min-height:0}
+header{padding:6px}
+header h1{font-size:18px}
+section{margin-top:6px;padding:8px}
+#cam{height:32vh;min-height:190px;gap:6px}
+.frame{width:130px;height:130px}
+@keyframes line{to{top:114px}}
+#res{margin-top:6px}
+#scan,#ok{margin-top:6px;padding:12px;font-size:20px}
+.row{margin-top:0}
+.row .stat{padding:4px 2px}
+details{margin-top:6px;padding:4px}
+summary{padding:7px}
+details ul{max-height:18vh;overflow-y:auto}
+#res.ok b{color:#7df9ff;font-size:17px;letter-spacing:2px}
+#res.ok{padding:3px 8px;font-size:12px}
+#res.ok svg{width:20px;height:20px}
+#res b{font-size:18px}
+#scan,#ok{padding:8px;font-size:16px}
+#cam{height:28vh;min-height:170px;font-size:12px}
+.row .stat{font-size:11px}
+.row .stat b{font-size:20px}
+summary{font-size:14px;padding:5px}
+#res,#scan,#ok,.row .stat,summary{box-sizing:border-box;height:56px;min-height:0;border-radius:14px;font-size:14px}
+#res{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 8px;font-size:12px;line-height:1.2}
+#res b,#res.ok b{font-size:18px;letter-spacing:1px}
+#res.ok{padding:2px 8px;font-size:12px}
+#res.ok b{color:#7cf5c4}
+#res.ok svg{width:20px;height:20px}
+#res br{display:none}
+#scan,#ok{padding:0;font-size:18px}
+.row .stat{margin-top:6px;padding:4px 2px;font-size:12px}
+.row .stat b{font-size:22px;line-height:1.2}
+summary{line-height:42px;padding:7px 10px}
+.b{height:100%}
+.b{box-sizing:border-box;padding:8px;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column}
+main>section{flex:1;min-height:0;display:flex;flex-direction:column}
+#cam{flex:1;height:auto;min-height:0}
+#res,#scan,#ok{flex:none}
+#res,#scan,#ok,.row .stat,summary{height:64px}
+summary{line-height:50px}
+#res,#res.ok{font-size:14px}
+#res b,#res.ok b{font-size:22px}
+#scan,#ok{font-size:21px}
+.row .stat b{font-size:26px}
+details ul{max-height:22vh}
+#res br{display:inline}
+#res,#res.ok{height:auto;min-height:88px;padding:6px 8px;font-size:15px;line-height:1.35}
+summary{height:36px;line-height:24px;padding:6px 10px;font-size:13px}
+details{border-width:2px;padding:2px}
+header{flex:none;padding:16px 12px}
+header h1{font-size:24px;line-height:1.3;overflow-wrap:anywhere}
+#cam{margin-bottom:2px}
+.frame{width:112px;height:112px}
+@keyframes line{to{top:96px}}
+#res.no{background:#d50000;color:#fff;border:3px solid #7f0000}
+#res.no b{color:#fff}
+
+:host{position:fixed;inset:0;z-index:9000;display:none;padding:0}.b{height:100%;overflow:auto;margin:0}[hidden]{display:none!important}#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#cam .frame,#cam span{position:relative;z-index:1}header{position:relative}#close{position:absolute;right:8px;top:6px;cursor:pointer}#photo{flex:none;margin-top:6px}#photo{flex:none;align-self:center;width:auto;height:auto;margin:6px 0 0;padding:5px 14px;font-size:11px;border-radius:999px;box-shadow:none}</style><div class="b"><main>
+<header><h1 id="name"></h1><span id="close" role="button" aria-label="Close">✕</span></header>
+<section>
+<div id="cam"><video id="video" playsinline muted></video><div class="frame" id="frame"><i></i></div><span>Point at the ticket QR</span></div>
+<div id="res" aria-live="polite" hidden></div>
+<div id="save" style="font-size:11px"></div>
+<button id="ok" hidden>OK</button>
+<input id="file" type="file" accept="image/*" hidden><button id="scan">Scan now</button><button id="photo">Read QR from Photo</button>
+</section>
+<div class="row">
+<section class="stat">Total<b id="total">–</b></section>
+<section class="stat">Checked in<b id="in">–</b></section>
+<section class="stat">Remaining<b id="left">–</b></section>
+</div>
+<details><summary>📁 Checked-in list (<span id="cnt">0</span>)</summary><ul id="list"></ul></details>
+</main></div></template>
+<script>
+(function(){
+const host=document.getElementById('qs'),root=host.attachShadow({mode:'open'});
+root.innerHTML=document.getElementById('qsTpl').innerHTML;
+const $=id=>id==='checkId'||id==='qrPhoto'?document.getElementById(id):root.getElementById(id);
+let stream=null,armed=false,busy=false,rows=[],detector=null,sending=false,pending=[];
+const KEY='hems_scan_pending';
+try{pending=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(pending));}catch(e){}$('save').textContent=pending.length?'Saving to sheet: '+pending.length:'';};
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+if('BarcodeDetector' in window){try{detector=new BarcodeDetector({formats:['qr_code']});}catch(e){}}
+// The folder under Verify Entry is drawn from the same data as the scanner's own list.
+function folder(){
+  const holder=document.getElementById('qsFolder');if(!holder)return;
+  const done=rows.filter(x=>x.in),colors=['#d3ddf7','#d5ebe1','#e3dcf5','#f3dde7','#f2e6d3'],old=holder.querySelector('details'),open=old&&old.open;
+      const font='text-transform:uppercase;font-family:Fredoka,Atma,system-ui,sans-serif;';
+      holder.innerHTML='<details style="'+font+'margin-top:6px;border:2px solid #1d3fae;border-radius:14px;padding:2px;background:#e3e9fb;color:#0b1257"><summary style="height:36px;line-height:24px;box-sizing:border-box;padding:6px 10px;font-size:13px;font-weight:600;border-radius:8px;background:#1d3fae;color:#fff;cursor:pointer">📁 Checked-in list ('+done.length+')</summary><div style="max-height:40vh;overflow:auto">'+done.map((x,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding:8px;border:1px solid #9db0e8;border-radius:8px;font-size:14px;background:'+colors[i%5]+'"><span>'+esc(x.name)+'</span><span>'+esc(x.id)+'</span></div>').join('')+'</div></details>';
+  if(open)holder.querySelector('details').open=true;
+}
+function draw(){
+  folder();
+  const list=rows.filter(x=>x.in);
+  $('total').textContent=rows.length;$('in').textContent=$('cnt').textContent=list.length;$('left').textContent=rows.length-list.length;
+  $('list').innerHTML=list.map(x=>'<li><span>'+esc(x.name)+'</span><span>'+esc(x.id)+'</span></li>').join('');
+}
+function load(){
+  google.script.run.withSuccessHandler(d=>{
+    $('name').textContent=d.event;rows=d.rows;
+    rows.forEach(x=>{if(pending.some(p=>p.id===x.id))x.in=true;});draw();
+  }).withFailureHandler(e=>{if(!rows.length)show('no','✖ STOP',e.message);}).adminScanData(adminToken);
+}
+function mark(id,name){
+  const x=rows.find(r=>r.id===id);
+  if(x){x.in=true;rows=[x].concat(rows.filter(r=>r!==x));}else rows.unshift({id:id,name:name,in:true});
+  draw();
+}
+// Saves queued check-ins to the sheet one at a time. A network failure is retried; a refusal by the sheet is shown in red.
+function flush(){
+  if(sending||!pending.length||!adminToken)return;
+  sending=true;const p=pending[0],retry=p.tries>0;p.tries++;keep();
+  const drop=()=>{pending.shift();sending=false;keep();flush();};
+  google.script.run.withSuccessHandler(drop).withFailureHandler(e=>{
+    const m=String(e.message||e);
+    if(retry&&/already been used/i.test(m))return drop();
+    if(/already been used|not approved|not found/i.test(m)){show('no','⚠ NOT SAVED',m);finish();drop();load();return;}
+    sending=false;
+    if(/session expired|permission/i.test(m)){show('no','⚠ NOT SAVED',m);finish();}
+  }).adminCheckIn(adminToken,p.id);
+}
+function show(cls,title,text){const r=$('res');r.hidden=false;r.className=cls;const shield=cls==='ok'?'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path d="M12 1.5 21 5v6.5c0 5.5-3.8 9.3-9 11-5.2-1.7-9-5.5-9-11V5z" fill="#f5c96b"/><path d="m7.5 12 3 3 6-6.5" fill="none" stroke="#0b1257" stroke-width="2.4"/></svg>':'';
+  r.innerHTML='<b>'+shield+esc(title)+'</b>'+text.split('\n').map(esc).join('<br>');}
+function ready(){armed=false;busy=false;$('res').hidden=true;$('ok').hidden=true;$('scan').hidden=false;$('cam').classList.remove('go');}
+function finish(){busy=false;armed=false;$('cam').classList.remove('go');$('scan').hidden=true;$('ok').hidden=false;}
+function submit(id){
+  if(busy)return;
+  const x=rows.find(r=>r.id===id);
+  if(x){
+    if(x.in){show('no','✖ STOP','Ticket already used\n'+x.name+'\n'+x.id);finish();return;}
+    mark(id,x.name);show('ok','VERIFIED',x.name+'\nID: '+id);finish();
+    pending.push({id:id,tries:0});keep();flush();return;
+  }busy=true;armed=false;$('scan').hidden=true;$('ok').hidden=true;
+  show('wait','Checking…',id);
+  google.script.run.withSuccessHandler(r=>{
+    show('ok','VERIFIED',r.name+'\nID: '+r.id);
+    mark(r.id,r.name);finish();
+    
+  }).withFailureHandler(e=>{show('no','✖ STOP',e.message);finish();}).adminCheckIn(adminToken,id);
+}
+async function read(){
+  const v=$('video');
+  if(detector){try{const c=await detector.detect(v);return c.length?c[0].rawValue:'';}catch(e){detector=null;}}
+  if(!window.jsQR)return '';
+  const side=Math.min(v.videoWidth,v.videoHeight)*0.85,n=Math.round(Math.min(480,side));
+  canvas.width=canvas.height=n;
+  ctx.drawImage(v,(v.videoWidth-side)/2,(v.videoHeight-side)/2,side,side,0,0,n,n);
+  const f=jsQR(ctx.getImageData(0,0,n,n).data,n,n,{inversionAttempts:'dontInvert'});
+  return f?f.data:'';
+}
+async function loop(mine){
+  if(mine!==stream)return;
+  if(armed&&$('video').videoWidth){
+    const text=(await read()).trim().toUpperCase();
+    if(text&&armed&&mine===stream){
+      if(/^[A-Z0-9]{1,8}-[A-Z0-9]{8}$/.test(text))submit(text);
+      else{show('no','✖ STOP','Wrong QR code');finish();}
+    }
+  }
+  setTimeout(()=>loop(mine),60);
+}
+async function camera(){
+  if(stream)return;
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    if(!host.style.display==='block'||stream){s.getTracks().forEach(t=>t.stop());return;}
+    stream=s;$('video').srcObject=s;await $('video').play();loop(s);
+  }catch(e){show('no','⚠ Camera not opened',e.name+'\nAllow camera access and tap OK, then Scan now');finish();}
+}
+function open_(){host.style.display='block';ready();keep();load();flush();}
+function close_(){host.style.display='none';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;loadAdmin();}
+$('close').onclick=close_;
+$('ok').onclick=ready;
+setInterval(()=>{flush();},4000);
+setInterval(()=>{if(adminToken&&(host.style.display==='block'||document.getElementById('qsFolder')))load();},10000);
+$('scan').onclick=()=>{camera();armed=true;$('res').hidden=true;$('cam').classList.add('go');};
+$('photo').onclick=()=>$('file').click();
+$('file').onchange=()=>{
+  const file=$('file').files[0];$('file').value='';if(!file||busy)return;
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{
+    let text='';
+    for(const max of [1200,800,500]){
+      const k=Math.min(1,max/Math.max(img.width,img.height));canvas.width=Math.round(img.width*k);canvas.height=Math.round(img.height*k);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const q=window.jsQR&&jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+      if(q){text=q.data.trim().toUpperCase();break;}
+    }
+    URL.revokeObjectURL(url);
+    if(/^[A-Z0-9]{1,8}-[A-Z0-9]{8}$/.test(text))submit(text);else{show('no','✖ STOP',text?'Wrong QR code':'Could not read the QR');finish();}
+  };
+  img.src=url;
+};
+window.startScan=()=>{open_();camera();};
+// Typed ID in the admin panel: the result and the checked-in list appear under the button; the scanner stays closed.
+window.checkIn=()=>{
+  const input=document.getElementById('checkId'),id=input.value.trim().toUpperCase(),btn=document.querySelector('[onclick="checkIn()"]');
+  if(!id||!btn)return;input.value='';
+  let box=document.getElementById('qsManual');
+  if(!box){box=document.createElement('div');box.id='qsManual';btn.insertAdjacentElement('afterend',box);}
+  const card=(bg,title,text)=>'<div style="margin-top:8px;padding:10px;border-radius:14px;text-align:center;color:#fff;background:'+bg+'"><b style="font-size:20px">'+title+'</b><br>'+text+'</div>';
+  box.innerHTML=card('#1d3fae','Checking…',esc(id));
+  google.script.run.withSuccessHandler(r=>{
+    box.innerHTML=card('#08403c','✔ VERIFIED',esc(r.name)+'<br>ID: '+esc(r.id))+'<div id="qsFolder"></div>';
+    mark(String(r.id),r.name);load();loadAdmin();
+  }).withFailureHandler(e=>{box.innerHTML=card('#d50000','✖ STOP',esc(e.message));}).adminCheckIn(adminToken,id);
+};
+})();
+</script>
+
+</body></html>
