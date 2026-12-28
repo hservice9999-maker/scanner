@@ -302,7 +302,7 @@ async function camera(){
   if(stream)return;
   try{
     const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
-    if(!host.style.display==='block'||stream){s.getTracks().forEach(t=>t.stop());return;}
+    if(host.style.display!=='block'||stream){s.getTracks().forEach(t=>t.stop());return;}
     stream=s;$('video').srcObject=s;await $('video').play();loop(s);
   }catch(e){show('no','⚠ Camera not opened',e.name+'\nAllow camera access and tap OK, then Scan now');finish();}
 }
